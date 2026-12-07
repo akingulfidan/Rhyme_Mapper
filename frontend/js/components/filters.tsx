@@ -1,10 +1,10 @@
-import { useEffect, useState } from "react";
-import { getGraphContext, getInputContext } from "./context";
+import { useEffect } from "react";
+import { getGraphContext } from "./context";
 import { max_length_filter, min_length_filter } from "./filter_functions";
 import type {
   FilterEnableCheckBoxProps,
   FilterProps,
-} from "./types/component_types";
+} from "../types/component_types";
 import { InputRow } from "./ui_utils";
 
 export default Filters;

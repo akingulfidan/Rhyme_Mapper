@@ -4,11 +4,10 @@ import { getGraphContext } from "./context";
 import type {
   IRhymeGraph,
   Target,
-  FilterFunction,
   IPhone,
   IWord,
-} from "./types/rhyme_graph_types";
-import type { FilterState } from "./types/context_types";
+} from "../types/rhyme_graph_types";
+import type { FilterState } from "../types/context_types";
 
 export default RhymeGraphComponent;
 

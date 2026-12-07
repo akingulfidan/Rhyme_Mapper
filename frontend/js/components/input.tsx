@@ -3,7 +3,7 @@ import { EditorView } from "@codemirror/view";
 import { createTheme } from "@uiw/codemirror-themes";
 import { getGraphContext, getInputContext } from "./context";
 import { useEffect, useState } from "react";
-import type { BackendResponse } from "./types/api_types";
+import type { BackendResponse } from "../types/api_types";
 
 export default Input;
 

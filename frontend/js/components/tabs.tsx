@@ -9,7 +9,7 @@ import type {
   InputContainerProps,
   TabsProps,
   TabButtonProps,
-} from "./types/component_types";
+} from "../types/component_types";
 import Filters from "./filters";
 export default InputContainer;
 

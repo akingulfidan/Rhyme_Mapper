@@ -1,6 +1,6 @@
-import { ThemeProvider, InputProvider, GraphProvider } from "./context";
-import RhymeGraphComponent from "./graph";
-import InputContainer from "./tabs";
+import { ThemeProvider, InputProvider, GraphProvider } from "./components/context";
+import RhymeGraphComponent from "./components/graph";
+import InputContainer from "./components/tabs";
 
 function App() {
   const tabs = [

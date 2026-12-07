@@ -6,8 +6,8 @@ import type {
   InputContext,
   GraphContext,
   FilterState,
-} from "./types/context_types";
-import type { FilterFunction, Target } from "./types/rhyme_graph_types";
+} from "../types/context_types";
+import type { FilterFunction, Target } from "../types/rhyme_graph_types";
 
 const ThemeContext = createContext<ThemeContext | undefined>(undefined);
 
