@@ -8,7 +8,7 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root {
+:root {
   --background: hsl(220, 13%, 18%);
   --rhyme_path_color: hsla(0, 84%, 40%, 0.6);
   --phoneme_color: hsl(215, 12%, 68%);
@@ -18,7 +18,7 @@
   }
 }
 
-[data-theme="Light"] {
+[data-theme="light"] {
   --background: rgb(225, 225, 225);
   --rhyme_path_color: hsla(0, 84%, 40%, 0.6);
   --phoneme_color: rgb(40, 40, 40);
@@ -27,7 +27,7 @@
   --secondary: hsl(0, 0%, 92.9%);
 }
 
-[data-theme="Dark"] {
+[data-theme="dark"] {
   --background: hsl(220, 13%, 18%);
   --rhyme_path_color: hsla(0, 84%, 40%, 0.6);
   --phoneme_color: hsl(215, 12%, 68%);

@@ -1,4 +1,5 @@
 import { defineConfig } from 'vite'
+import react from '@vitejs/plugin-react'
 import { fileURLToPath } from 'node:url'
 import { resolve } from 'node:path'
 
@@ -9,6 +10,7 @@ export default defineConfig({
     outDir: resolve(FRONTEND_DIR, '../rhyme_mapper/static'),
     emptyOutDir: true,
   },
+  plugins: [react()],
   server: {
     proxy:{
       "/api":{
@@ -17,5 +19,8 @@ export default defineConfig({
         changeOrigin: true,
       }
     }
+  },
+    "compilerOptions": {
+    "types": ["vite/client"]
   }
 })

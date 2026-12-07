@@ -8,12 +8,14 @@ The wrapper function is necessary for the event listener on input to embed diffe
 Rhyme Graph class takes a set of active filters. When the dataset is filtered only paths that return true for each function is rendered.
 */
 
-export function min_length_filter(min_length) {
+import type { FilterFunction, Target } from "./types/rhyme_graph_types";
+
+export function min_length_filter(min_length: number): FilterFunction {
   // Filters for paths longer than given lenght
-  return (path) => path.length >= min_length;
+  return (path: Target[]) => path.length >= min_length;
 }
 
-export function max_length_filter(max_length) {
+export function max_length_filter(max_length: number): FilterFunction {
   // Filters for paths shorter than given lenght
-  return (path) => path.length <= max_length;
+  return (path: Target[]) => path.length <= max_length;
 }

@@ -1,31 +1,77 @@
-/*
-Module containing the RhymeGraph Class
-The class uses D3 to draw phonemes and rhyme paths calculated via the backend as svg.
-
-Interface:
-graphMode(mode):
-  Determines how the phonemes will be drawn in the visualization. (current available modes are radial and linear)
-inputData(lexicon, word_array, rhyme_paths):
-  Takes lexicon (map: word => phonemes), word_array (2d array of lines and words in text order) and rhyme_paths (array of paths containing arrays of word_array indicies) as input. Creates phone and word objects, calculates positions based on graph mode, calls onDatachange callbacks and calls renderGraph().
-renderGraph():
-  Does the d3 join and generates elements of the visualization in the DOM.
-filter(filters):
-  Checks paths for each filter in filters and hides ones that do not pass every check.
-getSvgElement():
-  Returns the svg element
-*/
-
+import { useRef, useEffect, use } from "react";
 import * as d3 from "d3";
+import { getGraphContext } from "./context";
+import type {
+  IRhymeGraph,
+  Target,
+  FilterFunction,
+  IPhone,
+  IWord,
+} from "./types/rhyme_graph_types";
+import type { FilterState } from "./types/context_types";
 
-export class RhymeGraph {
-  constructor() {
-    // Creates the graph instance
+export default RhymeGraphComponent;
 
-    // Create the svg container and groups
-    this.container = d3
-      .create("svg")
-      .attr("width", window.innerWidth * 0.7)
-      .attr("height", window.innerHeight);
+function RhymeGraphComponent() {
+  const graphRef = useRef<RhymeGraph | null>(null);
+
+  const { lexicon, paths, wordArray, graphMode, graphSvgRef, filterMap } =
+    getGraphContext();
+
+  useEffect(() => {
+    if (!graphSvgRef.current) {
+      throw new Error(`[RhymeGraphComponent] SVG Ref is Null`);
+    }
+
+    graphRef.current = new RhymeGraph(graphSvgRef.current);
+
+    return () => {
+      graphRef.current?.destroy();
+      graphRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!graphRef.current) {
+      throw new Error(`[RhymeGraphComponent] Graph Ref is Null`);
+    }
+    graphRef.current.inputData(lexicon, wordArray, paths);
+  }, [lexicon, paths, wordArray]);
+
+  useEffect(() => {
+    if (!graphRef.current) {
+      throw new Error(`[RhymeGraphComponent] Graph Ref is Null`);
+    }
+    graphRef.current.changeGraphMode(graphMode);
+  }, [graphMode]);
+
+  useEffect(() => {
+    if (!graphRef.current) {
+      throw new Error(`[RhymeGraphComponent] Graph Ref is Null`);
+    }
+    graphRef.current.filter(filterMap);
+  }, [filterMap]);
+
+  return <svg ref={graphSvgRef} width="70vw" height="100%"></svg>;
+}
+
+class RhymeGraph implements IRhymeGraph {
+  words: IWord[][] = [];
+  maxPathLength = 0;
+  onDataChanged: (() => void)[] = [];
+  lineStartHeights: number[] = [];
+  graphMode = "";
+  rhyme_paths: Target[][] = [];
+  container: d3.Selection<SVGSVGElement, unknown, null, undefined>;
+  graph: d3.Selection<SVGGElement, unknown, null, undefined>;
+  rhymeGroup: d3.Selection<SVGGElement, unknown, null, undefined>;
+  phonemeGroup: d3.Selection<SVGGElement, unknown, null, undefined>;
+  lineNumberGroup: d3.Selection<SVGGElement, unknown, null, undefined>;
+  zoom: d3.ZoomBehavior<SVGSVGElement, unknown>;
+  identityTransform: d3.ZoomTransform;
+
+  constructor(ref: SVGSVGElement) {
+    this.container = d3.select(ref);
 
     this.graph = this.container.append("g");
     this.rhymeGroup = this.graph.append("g").attr("class", "RhymeGroup");
@@ -34,38 +80,28 @@ export class RhymeGraph {
       .append("g")
       .attr("class", "LineNumberGroup");
 
-    this.maxPathLength = 0; // Intial no data max path length
-    this.onDataChanged = []; // Initialize empty array to store callbacks on data change
-    this.lineStartHeights = []; // Initialize empty array for line start heights (to draw line numbers)
-
     // Initialize the zoom event
-    this.zoom = d3.zoom().on("zoom", (event) => {
+    this.zoom = d3.zoom<SVGSVGElement, unknown>().on("zoom", (event) => {
       this.graph.attr("transform", event.transform);
     });
 
     // Center the identity transformation to the center of the container
-    this.identityTransform = d3.zoomIdentity.translate(
-      this.container.attr("width") / 2,
-      this.container.attr("height") / 2,
-    );
+    const node = this.container.node();
+    if (!node) {
+      throw new Error("[RhymeGraph] can't access container node");
+    }
+    const { width, height } = node.getBoundingClientRect();
+
+    this.identityTransform = d3.zoomIdentity.translate(width / 2, height / 2);
     this.container.call(this.zoom, this.identityTransform);
-
-    this.graphState = "linear"; // set inital graphState as linear
-    this.words = [];
-
-    document.body.prepend(this.container.node());
   }
 
-  resizeCanvas() {
-    // Method to resize container proportional to window dimensions
-    this.container
-      .attr("width", window.innerWidth * 0.7)
-      .attr("height", window.innerHeight);
+  destroy() {
+    // Remove D3 zoom listeners
+    this.container.on(".zoom", null);
 
-    this.identityTransform = d3.zoomIdentity.translate(
-      this.container.attr("width") / 2,
-      this.container.attr("height") / 2,
-    );
+    // Remove the graph and its child SVG groups
+    this.graph.remove();
   }
 
   maxLineLength() {
@@ -88,7 +124,7 @@ export class RhymeGraph {
     this.lineStartHeights = [];
 
     // Radial plot
-    if (this.graphState == "radial") {
+    if (this.graphMode == "radial") {
       const total_line_count = this.words.length;
 
       const phone_spacing = 0.2;
@@ -123,7 +159,7 @@ export class RhymeGraph {
     }
 
     // Linear plot
-    if (this.graphState == "linear") {
+    if (this.graphMode == "linear") {
       const phone_spacing = 14;
 
       for (const [lineIndex, line] of this.words.entries()) {
@@ -146,16 +182,20 @@ export class RhymeGraph {
     }
   }
 
-  graphMode(mode) {
+  changeGraphMode(graphMode: string) {
     // Method to change graph state
 
-    this.graphState = mode;
+    this.graphMode = graphMode;
     this.updatePositions();
     this.resetView();
     this.renderGraph();
   }
 
-  inputData(lexicon, word_array, rhyme_paths) {
+  inputData(
+    lexicon: Record<string, string[]>,
+    word_array: string[][],
+    rhyme_paths: Target[][],
+  ) {
     // Method to input data to the visualization
 
     this.rhyme_paths = rhyme_paths.reverse(); // The array comes sorted from longest to shortest from the backend it is visually cleaner to draw the shortest first
@@ -166,7 +206,7 @@ export class RhymeGraph {
       let line_object_array = [];
 
       for (const word of line) {
-        const phones = lexicon[word];
+        const phones = lexicon[word] ?? [];
         // For each word create phonemes
         let phone_array = [];
         for (const sound of phones) {
@@ -174,7 +214,7 @@ export class RhymeGraph {
           phone_array.push(phone);
         }
         // Determine phonemes from the stress to end
-        let stress_to_end = [];
+        let stress_to_end: IPhone[] = [];
 
         let stressIndex = phone_array.findLastIndex(
           (phone) => phone.primaryStress == true,
@@ -205,23 +245,45 @@ export class RhymeGraph {
     this.renderGraph();
   }
 
-  calculateRhymePosition(phones, dim) {
+  calculateRhymePosition(phones: IPhone[], dim: "x" | "y"): number {
     // method to find the avarage position of phonemes present in a set of phones. Used to draw paths between rhyming phones
+
     if (dim == "x") {
       return phones.reduce((sum, phone) => sum + phone.x, 0) / phones.length;
     }
-    if (dim == "y") {
-      return phones.reduce((sum, phone) => sum + phone.y, 0) / phones.length;
-    }
+
+    return phones.reduce((sum, phone) => sum + phone.y, 0) / phones.length;
   }
 
-  createSvgPath(target_words) {
+  getWord(target: Target): IWord {
+    const [lineIndex, wordIndex] = target;
+
+    const line = this.words[lineIndex];
+
+    if (!line) {
+      throw new Error(`[getWord] Line ${lineIndex} does not exist`);
+    }
+
+    const word = line[wordIndex];
+
+    if (!word) {
+      throw new Error(
+        `[getWord] Word ${wordIndex} does not exist in line ${lineIndex}`,
+      );
+    }
+
+    return word;
+  }
+
+  createSvgPath(target_words: Target[]): string {
     // method to draw the rhyme path (probably will need refactoring at one point)
 
     // Calcualte the position of the first point
     const first_target = target_words[0];
-    const start_phonemes =
-      this.words[first_target[0]][first_target[1]].stress_to_end;
+    if (!first_target) {
+      throw new Error("[createSvgPath] Target list empty");
+    }
+    const start_phonemes = this.getWord(first_target).stress_to_end;
     var last_x = this.calculateRhymePosition(start_phonemes, "x");
     var last_y = this.calculateRhymePosition(start_phonemes, "y");
 
@@ -231,7 +293,7 @@ export class RhymeGraph {
     // For each word beyond the first
     for (const target of target_words.slice(1)) {
       // Get stress the end and phoneme midpoint
-      const target_phonemes = this.words[target[0]][target[1]].stress_to_end;
+      const target_phonemes = this.getWord(target).stress_to_end;
       const x = this.calculateRhymePosition(target_phonemes, "x");
       const y = this.calculateRhymePosition(target_phonemes, "y");
 
@@ -276,7 +338,14 @@ export class RhymeGraph {
       .data(this.rhyme_paths)
       .join("g")
       .attr("class", "RhymePath")
-      .attr("data-path_length", (path) => path.length);
+      .attr("data-path_length", (path) => path.length)
+      .attr(
+        "color",
+        (path) =>
+          `hsla(from var(--rhyme_path_color) h ${Math.min(path.length * 10, 100)}% l / alpha)`,
+      );
+
+    if (this.rhyme_paths.every((path) => path.length === 0)) return; // return if there is no paths to draw
 
     // Draw the paths between endpoints
     connections
@@ -285,10 +354,7 @@ export class RhymeGraph {
       .join("path")
       .attr("class", "PathTargetConnection")
       .attr("d", (targets) => this.createSvgPath(targets))
-      .attr("stroke", function () {
-        const connectionLength = d3.select(this.parentNode).datum().length;
-        return `hsla(from var(--rhyme_path_color) h ${Math.min(connectionLength * 10, 100)}% l / alpha)`; // Saturation of the path depends on its length
-      });
+      .attr("stroke", "currentColor");
 
     connections //Draw Background colored circles at endpoints to hide intersections
       .selectAll("circle.Background")
@@ -296,21 +362,12 @@ export class RhymeGraph {
       .join("circle")
       .attr("class", "Background")
       .attr("cx", (target) =>
-        this.calculateRhymePosition(
-          this.words[target[0]][target[1]].stress_to_end,
-          "x",
-        ),
+        this.calculateRhymePosition(this.getWord(target).stress_to_end, "x"),
       )
       .attr("cy", (target) =>
-        this.calculateRhymePosition(
-          this.words[target[0]][target[1]].stress_to_end,
-          "y",
-        ),
+        this.calculateRhymePosition(this.getWord(target).stress_to_end, "y"),
       )
-      .attr(
-        "r",
-        (target) => this.words[target[0]][target[1]].stress_to_end.length * 9,
-      );
+      .attr("r", (target) => this.getWord(target).stress_to_end.length * 9);
 
     connections // Draw the circles at the endpoints
       .selectAll("circle.PathTarget")
@@ -318,25 +375,13 @@ export class RhymeGraph {
       .join("circle")
       .attr("class", "PathTarget")
       .attr("cx", (target) =>
-        this.calculateRhymePosition(
-          this.words[target[0]][target[1]].stress_to_end,
-          "x",
-        ),
+        this.calculateRhymePosition(this.getWord(target).stress_to_end, "x"),
       )
       .attr("cy", (target) =>
-        this.calculateRhymePosition(
-          this.words[target[0]][target[1]].stress_to_end,
-          "y",
-        ),
+        this.calculateRhymePosition(this.getWord(target).stress_to_end, "y"),
       )
-      .attr(
-        "r",
-        (target) => this.words[target[0]][target[1]].stress_to_end.length * 9,
-      )
-      .attr("stroke", function () {
-        const connectionLength = d3.select(this.parentNode).datum().length;
-        return `hsla(from var(--rhyme_path_color) h ${Math.min(connectionLength * 10, 100)}% l / alpha)`;
-      });
+      .attr("r", (target) => this.getWord(target).stress_to_end.length * 9)
+      .attr("stroke", "currentColor");
   }
 
   drawPhonemes() {
@@ -356,8 +401,20 @@ export class RhymeGraph {
 
   drawLineNumbers() {
     // Method to draw Line numbers and dividers
+    if (this.lineStartHeights.length === 0) {
+      this.lineNumberGroup
+        .selectAll(".LineNumber, .LineNumberDivider")
+        .remove();
+      return;
+    }
 
     // Constants related to render positions
+    const first_height = this.lineStartHeights[0];
+    const last_height = this.lineStartHeights.at(-1);
+
+    if (first_height === undefined || last_height === undefined)
+      throw new Error("[drawLineNumbers] Line height values are undefined");
+
     const lineNumberX = -60;
     const lineNumberDividerExtenstion = 25;
     const horizontalDividerShift = 10;
@@ -386,14 +443,8 @@ export class RhymeGraph {
       .append("line")
       .attr("x1", String(lineNumberX / 2))
       .attr("x2", String(lineNumberX / 2))
-      .attr(
-        "y1",
-        String(this.lineStartHeights[0] - lineNumberDividerExtenstion),
-      )
-      .attr(
-        "y2",
-        String(this.lineStartHeights.at(-1) + lineNumberDividerExtenstion),
-      )
+      .attr("y1", String(first_height - lineNumberDividerExtenstion))
+      .attr("y2", String(last_height + lineNumberDividerExtenstion))
       .attr("class", "LineNumberDivider"); // The appended horizontal line has the same class as vertical dividers to sync the removal of the appended line when new data is joined
   }
 
@@ -409,30 +460,35 @@ export class RhymeGraph {
     this.container.call(this.zoom.transform, this.identityTransform);
   }
 
-  filter(filter_set) {
+  filter(filterMap: Map<string, FilterState>) {
     // For each path evaluates each filter if any return false sets display to none
-    this.rhymeGroup.selectAll(".RhymePath").style("display", (path) => {
-      for (const filter of filter_set) {
-        if (!filter(path)) {
-          return "none";
+    this.rhymeGroup
+      .selectAll<SVGGElement, Target[]>(".RhymePath")
+      .style("display", (path) => {
+        for (const filter of filterMap.values()) {
+          if (filter.enabled) {
+            if (!filter.criterion(path)) {
+              return "none";
+            }
+          }
         }
-      }
-
-      return null;
-    });
-  }
-
-  getSvgElement() {
-    // Getter for the svg node
-    return d3.select("svg").node();
+        return null;
+      });
   }
 }
 
-class Phone {
-  // Helper class to represent phonemes
-  constructor(sound) {
-    this.sound = sound;
+class Phone implements IPhone {
+  sound: string;
+  primaryStress: boolean;
+  secondaryStress: boolean;
+  x: number;
+  y: number;
 
+  // Helper class to represent phonemes
+  constructor(sound: string) {
+    this.sound = sound;
+    this.x = 0;
+    this.y = 0;
     if (sound.includes("ˈ")) {
       this.primaryStress = true;
     } else {
@@ -446,15 +502,19 @@ class Phone {
     }
   }
 
-  assignPosition(x, y) {
+  assignPosition(x: number, y: number) {
     this.x = x;
     this.y = y;
   }
 }
 
-class Word {
+class Word implements IWord {
+  text: string;
+  phones: IPhone[];
+  stress_to_end: IPhone[];
+
   // Helper class to represnet words and store its phonemes
-  constructor(text, phones, stress_to_end) {
+  constructor(text: string, phones: IPhone[], stress_to_end: IPhone[]) {
     this.text = text;
     this.phones = phones;
     this.stress_to_end = stress_to_end;
