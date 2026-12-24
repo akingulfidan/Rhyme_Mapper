@@ -10,8 +10,10 @@ import { InputRow } from "./ui_utils";
 export default Filters;
 
 function Filters() {
-  const { filterMap, setFilterMap, paths } = getGraphContext();
-  const maxPathLength = Math.max(0, ...paths.map((path) => path.length));
+  const { filterMap, setFilterMap, instanceGraphs } = getGraphContext();
+  const maxPathLength = Math.max(
+    ...instanceGraphs.map((InstanceGraph) => InstanceGraph.edges.length),
+  ); // Determine the max path length
 
   return (
     <div id="filters" className="TabContent">

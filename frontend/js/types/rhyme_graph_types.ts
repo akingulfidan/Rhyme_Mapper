@@ -1,3 +1,5 @@
+import type { GraphEdge, InstanceGraph } from "./api_types";
+
 export interface IRhymeGraph {
   container: d3.Selection<SVGSVGElement, unknown, null, undefined>;
   graph: d3.Selection<SVGGElement, unknown, null, undefined>;
@@ -6,11 +8,10 @@ export interface IRhymeGraph {
   lineNumberGroup: d3.Selection<SVGGElement, unknown, null, undefined>;
   zoom: d3.ZoomBehavior<SVGSVGElement, unknown>;
   identityTransform: d3.ZoomTransform;
-  maxPathLength: number;
   onDataChanged: (() => void)[];
   lineStartHeights: number[];
   graphMode: string;
-  rhyme_paths: Target[][];
+  instanceGraphs: InstanceGraph[];
 
   destroy(): void;
   maxLineLength(): number;
@@ -18,11 +19,11 @@ export interface IRhymeGraph {
   changeGraphMode(graphMode: string): void;
   inputData(
     lexicon: Record<string, string[]>,
-    word_array: string[][],
-    rhyme_paths: Target[][],
+    wordArray: string[][],
+    instanceGraphs: InstanceGraph[],
   ): void;
   calculateRhymePosition(phones: IPhone[], dim: string): number;
-  createSvgPath(target_words: Target[]): string;
+  createSvgPath(target_words: GraphEdge[]): string;
   drawPaths(): void;
   drawPhonemes(): void;
   drawLineNumbers(): void;
@@ -30,10 +31,8 @@ export interface IRhymeGraph {
   resetView(): void;
 }
 
-export type FilterFunction = (rhyme_path: Target[]) => boolean;
+export type FilterFunction = (rhyme_path: InstanceGraph) => boolean;
 export type FilterGenerator = (parameter : any) => FilterFunction;
-
-export type Target = [number, number];
 
 export interface IPhone {
   sound: string;

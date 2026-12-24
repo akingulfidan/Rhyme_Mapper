@@ -7,9 +7,13 @@ from fastapi.staticfiles import StaticFiles
 from phonemizer.separator import Separator
 from pydantic import BaseModel
 
-from rhyme_mapper.phoneme_analysis import (
-    generate_rhyme_paths,
-    generate_word_occurance_array,
+from rhyme_mapper.effects import check_perfect_rhyme
+from rhyme_mapper.graph import (
+    generate_effect_graph,
+    return_effect_instance_array_serialized,
+)
+from rhyme_mapper.phonemization import (
+    generate_word_array,
     get_available_languages,
     init_backend,
     phonemize_text,
@@ -26,8 +30,8 @@ separator = Separator(phone=" ", word=None)
 class userInput(BaseModel):
     selected_lang: str
     input_text: str
-    window_size: int
-
+    effects: list[str]
+    backend: str
 
 @app.get("/api/lang")
 async def get_supported_langs():
@@ -37,12 +41,14 @@ async def get_supported_langs():
 @app.post("/api/generate")
 async def generate_phoneme_graph(user_input: userInput):
 
-    backend = init_backend(user_input.selected_lang)
-    word_array = generate_word_occurance_array(user_input.input_text)
+    backend = init_backend(user_input.selected_lang, user_input.backend)
+    word_array = generate_word_array(user_input.input_text)
     lexicon = phonemize_text(word_array, backend, separator)
-    paths = generate_rhyme_paths(lexicon, word_array, user_input.window_size)
+    effect_graph = generate_effect_graph(check_perfect_rhyme, word_array, lexicon)
+    instance_graphs = return_effect_instance_array_serialized(effect_graph)
 
-    data = {"lexicon": lexicon, "word_array": word_array, "paths": paths}
+    data = {"lexicon": lexicon, "wordArray": word_array, "instanceGraphs": instance_graphs}
+
     return data
 
 

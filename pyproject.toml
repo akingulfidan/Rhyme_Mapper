@@ -19,6 +19,8 @@ version = "0.0.3"
 requires-python = ">=3.14"
 dependencies = [
     "fastapi[standard]>=0.141.1",
+    "mypy>=2.4.1",
+    "networkx>=3.7",
     "phonemizer>=3.4.0",
 ]
 
@@ -42,3 +44,8 @@ build-backend = "uv_build"
 
 [tool.uv.build-backend]
 module-root = ""
+
+[dependency-groups]
+dev = [
+    "matplotlib>=3.11.2",
+]

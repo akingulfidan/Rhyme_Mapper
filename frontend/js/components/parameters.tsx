@@ -7,7 +7,7 @@ function Parameters() {
   return (
     <div id="parameters" className="TabContent">
       <GraphMode />
-      <WindowLength />
+      <SelectBackend />
     </div>
   );
 }
@@ -30,24 +30,21 @@ function GraphMode() {
   );
 }
 
-function WindowLength() {
-  const { windowLength, setWindowLength } = getInputContext();
+function SelectBackend(){
+  const {backend, setBackend} = getInputContext();
 
-  function handleChange(event: React.ChangeEvent<HTMLInputElement>) {
-    setWindowLength(Number(event.target.value));
+  function handleSelect(event: React.ChangeEvent<HTMLSelectElement>) {
+    setBackend(event.target.value);
   }
 
   return (
     <InputRow>
-      <label htmlFor="windowSize">Window Size:</label>
-      <input
-        type="number"
-        id="windowSize"
-        value={windowLength}
-        min="0"
-        max="80"
-        onChange={handleChange}
-      />
+      <label htmlFor="selectBackend">Backend :</label>
+      <select id="selectBackend" value={backend} onChange={handleSelect}>
+        <option value="espeak">eSpeak</option>
+      </select> 
     </InputRow>
-  );
+  )
 }
+
+

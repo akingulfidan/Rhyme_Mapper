@@ -43,3 +43,10 @@ export interface FilterEnableCheckBoxProps {
   filterMap: Map<string, FilterState>;
   setFilterMap: React.Dispatch<React.SetStateAction<Map<string, FilterState>>>;
 }
+
+export interface EffectProps {
+  name: string;
+  effect: string;
+  effects: string[];
+  setEffects: React.Dispatch<React.SetStateAction<string[]>>;
+}

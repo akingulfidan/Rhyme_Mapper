@@ -7,7 +7,7 @@ import type {
   GraphContext,
   FilterState,
 } from "../types/context_types";
-import type { FilterFunction, Target } from "../types/rhyme_graph_types";
+import type { InstanceGraph } from "../types/api_types";
 
 const ThemeContext = createContext<ThemeContext | undefined>(undefined);
 
@@ -41,20 +41,21 @@ const InputContext = createContext<InputContext | undefined>(undefined);
 
 export function InputProvider({ children }: ProviderProps) {
   const [inputText, setInputText] = useState("Enter text to analyse here...");
-  const [windowLength, setWindowLength] = useState(25);
   const [language, setLanguage] = useState("");
-
+  const [effects, setEffects] = useState<string[]>([]);
+  const [backend, setBackend] = useState("espeak");
 
   return (
     <InputContext.Provider
       value={{
         inputText,
         setInputText,
-        windowLength,
-        setWindowLength,
         language,
         setLanguage,
-
+        effects,
+        setEffects,
+        backend,
+        setBackend
       }}
     >
       {children}
@@ -76,7 +77,7 @@ const GraphContext = createContext<GraphContext | undefined>(undefined);
 
 export function GraphProvider({ children }: ProviderProps) {
   const [lexicon, setLexicon] = useState<Record<string, string[]>>({});
-  const [paths, setPaths] = useState<Target[][]>([]);
+  const [instanceGraphs, setInstanceGraphs] = useState<InstanceGraph[]>([]);
   const [wordArray, setWordArray] = useState<string[][]>([]);
   const [graphMode, setGraphMode] = useState<string>("linear");
   const graphSvgRef = useRef<SVGSVGElement>(null);
@@ -89,8 +90,8 @@ export function GraphProvider({ children }: ProviderProps) {
       value={{
         lexicon,
         setLexicon,
-        paths,
-        setPaths,
+        instanceGraphs,
+        setInstanceGraphs,
         wordArray,
         setWordArray,
         graphMode,

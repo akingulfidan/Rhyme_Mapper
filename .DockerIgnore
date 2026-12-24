@@ -7,3 +7,4 @@ docs
 dist
 README.md
 tools
+.mypy_cache

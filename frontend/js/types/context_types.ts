@@ -1,3 +1,4 @@
+import type { InstanceGraph } from "./api_types";
 import type { FilterFunction, Target } from "./rhyme_graph_types";
 
 export interface ProviderProps {
@@ -12,18 +13,20 @@ export interface ThemeContext {
 export interface InputContext {
   inputText: string;
   setInputText: React.Dispatch<React.SetStateAction<string>>;
-  windowLength: number;
-  setWindowLength: React.Dispatch<React.SetStateAction<number>>;
   language: string;
   setLanguage: React.Dispatch<React.SetStateAction<string>>;
+  effects: string[]
+  setEffects: React.Dispatch<React.SetStateAction<string[]>>;
+  backend: string;
+  setBackend: React.Dispatch<React.SetStateAction<string>>;
 }
 
 
 export interface GraphContext {
   lexicon: Record<string, string[]>;
   setLexicon: React.Dispatch<React.SetStateAction<Record<string, string[]>>>;
-  paths: Target[][];
-  setPaths: React.Dispatch<React.SetStateAction<Target[][]>>;
+  instanceGraphs: InstanceGraph[];
+  setInstanceGraphs: React.Dispatch<React.SetStateAction<InstanceGraph[]>>;
   wordArray: string[][];
   setWordArray: React.Dispatch<React.SetStateAction<string[][]>>;
   graphMode: string;

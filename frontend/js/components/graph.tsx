@@ -1,21 +1,27 @@
-import { useRef, useEffect, use } from "react";
+import { useRef, useEffect } from "react";
 import * as d3 from "d3";
 import { getGraphContext } from "./context";
 import type {
   IRhymeGraph,
-  Target,
   IPhone,
   IWord,
 } from "../types/rhyme_graph_types";
 import type { FilterState } from "../types/context_types";
+import type { GraphEdge, InstanceGraph } from "../types/api_types";
 
 export default RhymeGraphComponent;
 
 function RhymeGraphComponent() {
   const graphRef = useRef<RhymeGraph | null>(null);
 
-  const { lexicon, paths, wordArray, graphMode, graphSvgRef, filterMap } =
-    getGraphContext();
+  const {
+    lexicon,
+    instanceGraphs,
+    wordArray,
+    graphMode,
+    graphSvgRef,
+    filterMap,
+  } = getGraphContext();
 
   useEffect(() => {
     if (!graphSvgRef.current) {
@@ -34,8 +40,8 @@ function RhymeGraphComponent() {
     if (!graphRef.current) {
       throw new Error(`[RhymeGraphComponent] Graph Ref is Null`);
     }
-    graphRef.current.inputData(lexicon, wordArray, paths);
-  }, [lexicon, paths, wordArray]);
+    graphRef.current.inputData(lexicon, wordArray, instanceGraphs);
+  }, [lexicon, instanceGraphs, wordArray]);
 
   useEffect(() => {
     if (!graphRef.current) {
@@ -56,11 +62,9 @@ function RhymeGraphComponent() {
 
 class RhymeGraph implements IRhymeGraph {
   words: IWord[][] = [];
-  maxPathLength = 0;
   onDataChanged: (() => void)[] = [];
   lineStartHeights: number[] = [];
   graphMode = "";
-  rhyme_paths: Target[][] = [];
   container: d3.Selection<SVGSVGElement, unknown, null, undefined>;
   graph: d3.Selection<SVGGElement, unknown, null, undefined>;
   rhymeGroup: d3.Selection<SVGGElement, unknown, null, undefined>;
@@ -68,6 +72,7 @@ class RhymeGraph implements IRhymeGraph {
   lineNumberGroup: d3.Selection<SVGGElement, unknown, null, undefined>;
   zoom: d3.ZoomBehavior<SVGSVGElement, unknown>;
   identityTransform: d3.ZoomTransform;
+  instanceGraphs: InstanceGraph[] = [];
 
   constructor(ref: SVGSVGElement) {
     this.container = d3.select(ref);
@@ -193,13 +198,12 @@ class RhymeGraph implements IRhymeGraph {
   inputData(
     lexicon: Record<string, string[]>,
     word_array: string[][],
-    rhyme_paths: Target[][],
+    instanceGraphs: InstanceGraph[],
   ) {
     // Method to input data to the visualization
 
-    this.rhyme_paths = rhyme_paths.reverse(); // The array comes sorted from longest to shortest from the backend it is visually cleaner to draw the shortest first
+    this.instanceGraphs = instanceGraphs;
     this.words = [];
-    this.maxPathLength = Math.max(...rhyme_paths.map((path) => path.length)); // Determine the max path length
 
     for (const line of word_array) {
       let line_object_array = [];
@@ -254,9 +258,14 @@ class RhymeGraph implements IRhymeGraph {
     return phones.reduce((sum, phone) => sum + phone.y, 0) / phones.length;
   }
 
-  getWord(target: Target): IWord {
+  getWord(target: number[]): IWord {
     const [lineIndex, wordIndex] = target;
 
+    if (lineIndex === undefined || wordIndex === undefined) {
+      throw new Error(
+        `[getWord] Index Error one of the node id keys is undefined.`,
+      );
+    }
     const line = this.words[lineIndex];
 
     if (!line) {
@@ -274,33 +283,31 @@ class RhymeGraph implements IRhymeGraph {
     return word;
   }
 
-  createSvgPath(target_words: Target[]): string {
+  createSvgPath(edges: GraphEdge[]): string {
     // method to draw the rhyme path (probably will need refactoring at one point)
+    let path = "";
 
-    // Calcualte the position of the first point
-    const first_target = target_words[0];
-    if (!first_target) {
-      throw new Error("[createSvgPath] Target list empty");
-    }
-    const start_phonemes = this.getWord(first_target).stress_to_end;
-    var last_x = this.calculateRhymePosition(start_phonemes, "x");
-    var last_y = this.calculateRhymePosition(start_phonemes, "y");
-
-    //SVG path segment. More info: https://developer.mozilla.org/en-US/docs/Web/SVG/Tutorials/SVG_from_scratch/Paths
-    var path = `M ${last_x},${last_y}`;
-
-    // For each word beyond the first
-    for (const target of target_words.slice(1)) {
-      // Get stress the end and phoneme midpoint
+    for (const edge of edges) {
+      const { source, target } = edge;
+      const source_phonemes = this.getWord(source).stress_to_end;
       const target_phonemes = this.getWord(target).stress_to_end;
-      const x = this.calculateRhymePosition(target_phonemes, "x");
-      const y = this.calculateRhymePosition(target_phonemes, "y");
+
+      const source_pos = {
+        x: this.calculateRhymePosition(source_phonemes, "x"),
+        y: this.calculateRhymePosition(source_phonemes, "y"),
+      };
+
+      const target_pos = {
+        x: this.calculateRhymePosition(target_phonemes, "x"),
+        y: this.calculateRhymePosition(target_phonemes, "y"),
+      };
 
       // Determine the position of the control point
 
       //Calculate the vector difference between 2 points
-      const dx = last_x - x;
-      const dy = last_y - y;
+      const dx = source_pos.x - target_pos.x;
+      const dy = source_pos.y - target_pos.y;
+
       // Determine the amplitude of the curve relative to the distance of endpoints
       const amplitude = 50 + 0.5 * Math.hypot(dx, dy);
       // Find the perpendicular vector to the [dx,dy]
@@ -308,21 +315,20 @@ class RhymeGraph implements IRhymeGraph {
         x: -dy / Math.hypot(dx, dy),
         y: dx / Math.hypot(dx, dy),
       };
+
       // Find the midpoint
       const mid = {
-        x: (last_x + x) / 2,
-        y: (last_y + y) / 2,
+        x: (source_pos.x + target_pos.x) / 2,
+        y: (source_pos.y + target_pos.y) / 2,
       };
+
       // Calculate the position of the control point
       const control_point = {
         x: mid.x + amplitude * perpendicular.x,
         y: mid.y + amplitude * perpendicular.y,
       };
-      // Add a quadratic segment to the svg.
-      path += ` Q ${control_point.x},${control_point.y} ${x},${y}`;
-      // Update the last point
-      last_x = x;
-      last_y = y;
+
+      path += `M ${source_pos.x},${source_pos.y} Q ${control_point.x},${control_point.y} ${target_pos.x},${target_pos.y}`;
     }
 
     return path;
@@ -334,52 +340,57 @@ class RhymeGraph implements IRhymeGraph {
     // Create group per path
     const connections = this.rhymeGroup
       .selectAll("g.RhymePath")
-      .data(this.rhyme_paths)
+      .data(this.instanceGraphs)
       .join("g")
       .attr("class", "RhymePath")
-      .attr("data-path_length", (path) => path.length)
+      .attr("data-path_length", (instanceGraph) => instanceGraph.nodes.length)
       .attr(
         "color",
-        (path) =>
-          `hsla(from var(--rhyme_path_color) h ${Math.min(path.length * 10, 100)}% l / alpha)`,
+        (instanceGraph) =>
+          `hsla(from var(--rhyme_path_color) h ${Math.min(instanceGraph.nodes.length * 10, 100)}% l / alpha)`,
       );
 
-    if (this.rhyme_paths.every((path) => path.length === 0)) return; // return if there is no paths to draw
+    if (
+      this.instanceGraphs.every(
+        (instanceGraph) => instanceGraph.edges.length === 0,
+      )
+    )
+      return; // return if there is no paths to draw
 
     // Draw the paths between endpoints
     connections
       .selectAll("path")
-      .data((targets) => [targets])
+      .data((instanceGraphs) => [instanceGraphs])
       .join("path")
       .attr("class", "PathTargetConnection")
-      .attr("d", (targets) => this.createSvgPath(targets))
+      .attr("d", (instanceGraphs) => this.createSvgPath(instanceGraphs.edges))
       .attr("stroke", "currentColor");
 
     connections //Draw Background colored circles at endpoints to hide intersections
       .selectAll("circle.Background")
-      .data((target) => target)
+      .data((instanceGraphs) => instanceGraphs.nodes)
       .join("circle")
       .attr("class", "Background")
-      .attr("cx", (target) =>
-        this.calculateRhymePosition(this.getWord(target).stress_to_end, "x"),
+      .attr("cx", (node) =>
+        this.calculateRhymePosition(this.getWord(node.id).stress_to_end, "x"),
       )
-      .attr("cy", (target) =>
-        this.calculateRhymePosition(this.getWord(target).stress_to_end, "y"),
+      .attr("cy", (node) =>
+        this.calculateRhymePosition(this.getWord(node.id).stress_to_end, "y"),
       )
-      .attr("r", (target) => this.getWord(target).stress_to_end.length * 9);
+      .attr("r", (node) => this.getWord(node.id).stress_to_end.length * 9);
 
     connections // Draw the circles at the endpoints
       .selectAll("circle.PathTarget")
-      .data((target) => target)
+      .data((instanceGraphs) => instanceGraphs.nodes)
       .join("circle")
       .attr("class", "PathTarget")
-      .attr("cx", (target) =>
-        this.calculateRhymePosition(this.getWord(target).stress_to_end, "x"),
+      .attr("cx", (node) =>
+        this.calculateRhymePosition(this.getWord(node.id).stress_to_end, "x"),
       )
-      .attr("cy", (target) =>
-        this.calculateRhymePosition(this.getWord(target).stress_to_end, "y"),
+      .attr("cy", (node) =>
+        this.calculateRhymePosition(this.getWord(node.id).stress_to_end, "y"),
       )
-      .attr("r", (target) => this.getWord(target).stress_to_end.length * 9)
+      .attr("r", (node) => this.getWord(node.id).stress_to_end.length * 9)
       .attr("stroke", "currentColor");
   }
 
@@ -462,11 +473,11 @@ class RhymeGraph implements IRhymeGraph {
   filter(filterMap: Map<string, FilterState>) {
     // For each path evaluates each filter if any return false sets display to none
     this.rhymeGroup
-      .selectAll<SVGGElement, Target[]>(".RhymePath")
-      .style("display", (path) => {
+      .selectAll<SVGGElement, InstanceGraph>(".RhymePath")
+      .style("display", (instanceGraph) => {
         for (const filter of filterMap.values()) {
           if (filter.enabled) {
-            if (!filter.criterion(path)) {
+            if (!filter.criterion(instanceGraph)) {
               return "none";
             }
           }

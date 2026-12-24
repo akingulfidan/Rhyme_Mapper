@@ -71,6 +71,7 @@ function LanguageSelect() {
     return () => {
       ignore = true;
     };
+    
   }, []);
 
   function handleSelect(event: React.ChangeEvent<HTMLSelectElement>) {
@@ -89,8 +90,8 @@ function LanguageSelect() {
 }
 
 function GenerateButton() {
-  const { inputText, language, windowLength } = getInputContext();
-  const { setLexicon, setPaths, setWordArray } = getGraphContext();
+  const { inputText, language, backend, effects } = getInputContext();
+  const { setLexicon, setInstanceGraphs, setWordArray } = getGraphContext();
 
   async function handleClick() {
       let response = await fetch("/api/generate", {
@@ -101,7 +102,8 @@ function GenerateButton() {
         body: JSON.stringify({
           selected_lang: language,
           input_text: inputText,
-          window_size: windowLength,
+          effects: effects,
+          backend: backend
         }),
       });
       if (!response.ok) {
@@ -109,10 +111,11 @@ function GenerateButton() {
       }
 
       const data: BackendResponse = await response.json();
+      console.log(data)
       
       setLexicon(data.lexicon);
-      setPaths(data.paths);
-      setWordArray(data.word_array);    
+      setInstanceGraphs(data.instanceGraphs);
+      setWordArray(data.wordArray);    
   }
 
   return (

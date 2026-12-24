@@ -11,6 +11,7 @@ import type {
   TabButtonProps,
 } from "../types/component_types";
 import Filters from "./filters";
+import Effects from "./effects";
 export default InputContainer;
 
 function InputContainer({ tabs }: InputContainerProps) {
@@ -21,6 +22,7 @@ function InputContainer({ tabs }: InputContainerProps) {
       <Tabs tabs={tabs} activeTab={activeTab} setActiveTab={setActiveTab} />
       {activeTab === "input" && <Input />}
       {activeTab === "filters" && <Filters />}
+      {activeTab === "effects" && <Effects />}
       {activeTab === "parameters" && <Parameters />}
       {activeTab === "export" && <Export />}
       {activeTab === "settings" && <Settings />}
